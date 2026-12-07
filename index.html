@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Кайдзен-планирование — система роста</title>
+<meta name="theme-color" content="#2F4858" id="theme-color-meta">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=PT+Serif:ital,wght@0,400;0,700;1,400&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EFEDE3; --paper-2:#E7E4D6; --ink:#23241F; --ink-soft:#54544C;
+    --indigo:#2F4858; --vermillion:#B4432B; --moss:#6B7A5E; --ochre:#9C7A2E;
+    --plum:#6C4A6B; --line:#CFC9B6; --card-bg:#FBFAF5; --radius:7px;
+    --shadow: 0 1px 2px rgba(35,36,31,.06), 0 4px 10px rgba(35,36,31,.07);
+    --shadow-lift: 0 10px 24px rgba(35,36,31,.16);
+  }
+  html[data-theme="dark"]{
+    --paper:#1C1D19; --paper-2:#242620; --ink:#ECE8DC; --ink-soft:#A8A295;
+    --indigo:#6C93A8; --vermillion:#E07A5A; --moss:#9CB088; --ochre:#D1A84C;
+    --plum:#B18EB0; --line:#3B3C34; --card-bg:#262620;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.35);
+    --shadow-lift: 0 12px 28px rgba(0,0,0,.5);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0; height:100%;}
+  body{
+    font-family:'PT Sans',sans-serif; background:var(--paper); color:var(--ink);
+    min-height:100vh; display:flex; position:relative; overflow:hidden;
+    transition:background .25s ease, color .25s ease;
+  }
+  body::before{
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.035; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  }
+  html[data-theme="dark"] body::before{ mix-blend-mode:screen; opacity:.05; }
+  h1,h2,h3{font-family:'PT Serif',serif; font-weight:700; margin:0;}
+  textarea,input,select{font-family:'PT Sans',sans-serif; font-size:14px; color:var(--ink); background:var(--card-bg); border:1px solid var(--line); border-radius:var(--radius); padding:8px 10px; transition:border-color .15s, background .25s, color .25s;}
+  textarea:focus,input:focus,select:focus{outline:none; border-color:var(--indigo);}
+  textarea{width:100%; resize:vertical; line-height:1.5;}
+  button{font-family:'PT Sans',sans-serif; font-size:13px; cursor:pointer; border:1px solid var(--ink); background:var(--ink); color:var(--paper); padding:7px 14px; border-radius:var(--radius); transition:opacity .15s, transform .1s;}
+  button:hover{opacity:.84;}
+  button:active{transform:scale(.96);}
+  button.ghost{background:transparent; color:var(--ink); border:1px solid var(--line);}
+  button.danger{background:transparent; border:1px solid var(--vermillion); color:var(--vermillion);}
+  button.small{padding:4px 9px; font-size:12px;}
+  button.icon-btn{width:34px; height:34px; padding:0; display:flex; align-items:center; justify-content:center; font-size:16px; border-radius:50%;}
+  ::-webkit-scrollbar{width:9px; height:9px;}
+  ::-webkit-scrollbar-thumb{background:var(--line); border-radius:6px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+
+  .app{display:flex; width:100%; z-index:1;}
+
+  .rail{width:216px; flex-shrink:0; background:var(--indigo); color:#EDEEE6; display:flex; flex-direction:column; padding:26px 0 18px; height:100vh; overflow-y:auto;}
+  html[data-theme="dark"] .rail{color:#171814;}
+  .rail-brand{padding:0 22px 20px; border-bottom:1px solid rgba(255,255,255,.15); margin-bottom:8px;}
+  .rail-brand .kanji{font-size:27px; line-height:1; font-family:'PT Serif',serif;}
+  .rail-brand .sub{font-size:11.5px; opacity:.72; margin-top:6px;}
+  .tab{display:flex; align-items:center; gap:12px; padding:12px 22px; cursor:pointer; border-left:3px solid transparent; opacity:.7; position:relative;}
+  .tab .kanji{font-family:'PT Serif',serif; font-size:17px; width:27px; height:27px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.4); border-radius:50%; flex-shrink:0;}
+  .tab.active{opacity:1; background:rgba(255,255,255,.1); border-left-color:var(--vermillion);}
+  .tab:hover{opacity:1;}
+  .tab .label{font-size:13.5px; flex:1;}
+  .tab .badge{font-size:10.5px; background:var(--vermillion); color:#fff; border-radius:9px; padding:1px 6px; min-width:16px; text-align:center;}
+  .rail-foot{margin-top:auto; padding:14px 22px 0; display:flex; gap:8px; align-items:center;}
+
+  .main{flex:1; display:flex; flex-direction:column; min-width:0; height:100vh; overflow:hidden;}
+  .topbar{display:flex; align-items:center; justify-content:space-between; padding:15px 30px; border-bottom:1px solid var(--line); background:var(--paper-2); flex-shrink:0;}
+  .topbar h2{font-size:19px;}
+  .topbar .tools{display:flex; gap:8px; align-items:center;}
+  .sync-badge{width:9px; height:9px; border-radius:50%; display:inline-block; background:var(--ink-soft); font-size:0;}
+  .sync-off{background:var(--ink-soft);}
+  .sync-connecting{background:var(--ochre); animation:pulse 1.2s infinite;}
+  .sync-synced{background:var(--moss);}
+  .sync-error{background:var(--vermillion);}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+  .content{flex:1; padding:24px 30px 60px; overflow-y:auto;}
+  .panel{display:none; max-width:1080px; animation:fadein .22s ease;}
+  .panel.active{display:block;}
+  @keyframes fadein{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+  .hint{font-size:13px; color:var(--ink-soft); margin:2px 0 20px; max-width:620px; line-height:1.55;}
+  .subhead{font-size:14px; font-weight:700; margin:26px 0 10px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;}
+
+  /* ikigai */
+  .venn-wrap{display:flex; gap:36px; flex-wrap:wrap; margin-bottom:20px;}
+  .venn{width:280px; flex-shrink:0;}
+  .quads{flex:1; min-width:280px; display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  .quad label{display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; margin-bottom:6px;}
+  .dot{width:11px; height:11px; border-radius:50%; flex-shrink:0;}
+  .dot.love{background:var(--vermillion);} .dot.skill{background:var(--indigo);}
+  .dot.need{background:var(--moss);} .dot.paid{background:var(--ochre);}
+  .quad textarea{height:70px;}
+  .statement-box{background:var(--card-bg); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow);}
+  .statement-box textarea{height:56px;}
+
+  /* spheres */
+  .sphere-bars{display:flex; flex-direction:column; gap:10px; margin-bottom:22px; max-width:560px;}
+  .sphere-row{display:flex; align-items:center; gap:10px; font-size:13px;}
+  .sphere-row .name{width:150px; flex-shrink:0;}
+  .sphere-row .bar-bg{flex:1; background:var(--card-bg); border:1px solid var(--line); border-radius:6px; height:14px; overflow:hidden;}
+  .sphere-row .bar-fill{height:100%; transition:width .4s ease;}
+  .sphere-row .count{width:24px; text-align:right; color:var(--ink-soft);}
+  .goal-form{display:grid; grid-template-columns:2fr 1.2fr 1fr auto; gap:10px; margin-bottom:18px;}
+  .goal-list{display:flex; flex-direction:column; gap:9px;}
+  .goal-card{background:var(--card-bg); border:1px solid var(--line); border-radius:var(--radius); padding:11px 15px; display:flex; align-items:center; gap:12px; box-shadow:var(--shadow);}
+  .goal-card .dot{flex-shrink:0; width:10px; height:10px;}
+  .goal-card .body{flex:1;}
+  .goal-card .title{font-weight:700; font-size:13.5px;}
+  .goal-card .meta{font-size:11.5px; color:var(--ink-soft); margin-top:2px;}
+
+  /* inbox */
+  .inbox-add{display:flex; gap:10px; margin-bottom:18px;}
+  .inbox-add input{flex:1;}
+  .inbox-item{background:var(--card-bg); border:1px solid var(--line); border-radius:var(--radius); padding:12px 15px; margin-bottom:10px; box-shadow:var(--shadow);}
+  .inbox-item .text{font-size:14px; font-weight:700; margin-bottom:8px;}
+  .inbox-item .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;}
+  .toggle-group{display:flex; gap:6px;}
+  .toggle-group button.on{background:var(--vermillion); border-color:var(--vermillion); color:#fff;}
+  .filter-check{display:flex; gap:4px; align-items:center; font-size:12px; color:var(--ink-soft);}
+  .inbox-item select{font-size:12px; padding:5px 8px;}
+  .inbox-item .actions{margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;}
+  .empty{color:var(--ink-soft); font-size:13px; font-style:italic;}
+
+  /* kanban */
+  .kanban-block{margin-bottom:34px;}
+  .year-picker{display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; align-items:center;}
+  .year-picker button{border-radius:14px; padding:5px 14px;}
+  .year-picker button.on{background:var(--vermillion); border-color:var(--vermillion);}
+  .year-add{display:flex; gap:6px; align-items:center;}
+  .year-add input{width:80px; padding:5px 8px; font-size:12px;}
+  .kanban-form{display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;}
+  .kanban-form input[type=text]{flex:1; min-width:160px;}
+  .board{display:flex; gap:14px; overflow-x:auto; padding-bottom:10px;}
+  .col{flex:1; min-width:175px; background:var(--card-bg); border:1px solid var(--line); border-radius:var(--radius); padding:10px; min-height:140px; display:flex; flex-direction:column; transition:box-shadow .15s;}
+  .col h3{font-size:12px; margin-bottom:8px; color:var(--ink-soft); font-family:'PT Sans',sans-serif; font-weight:700; display:flex; justify-content:space-between;}
+  .col .drop-zone{flex:1; min-height:50px;}
+  .card{background:var(--paper); border:1px solid var(--line); border-left:3px solid var(--line); border-radius:6px; padding:9px 10px 9px 11px; margin-bottom:7px; cursor:grab; font-size:12.5px; box-shadow:var(--shadow); touch-action:none; user-select:none; position:relative;}
+  .card:active{cursor:grabbing;}
+  .card.dragging-source{opacity:.35;}
+  .drag-ghost{position:fixed; z-index:999; pointer-events:none; box-shadow:var(--shadow-lift)!important; transform:rotate(-1.5deg); opacity:.96;}
+  .card .rm{position:absolute; top:6px; right:7px; border:none; background:none; color:var(--vermillion); font-size:12px; padding:0; cursor:pointer; line-height:1;}
+  .col.over{box-shadow:inset 0 0 0 2px var(--indigo);}
+
+  /* kaizen + habits */
+  .kaizen-form{background:var(--card-bg); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; margin-bottom:22px; box-shadow:var(--shadow);}
+  .kaizen-form .row{display:flex; gap:14px; margin-bottom:10px; flex-wrap:wrap;}
+  .kaizen-form .field{flex:1; min-width:220px;}
+  .kaizen-form .field label{display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:var(--ink-soft);}
+  .kaizen-entry{border-left:3px solid var(--moss); padding:9px 15px; margin-bottom:12px; background:var(--card-bg); border-radius:0 6px 6px 0;}
+  .kaizen-entry .date{font-size:11.5px; color:var(--ink-soft); font-weight:700; margin-bottom:3px;}
+  .kaizen-entry p{margin:3px 0; font-size:12.5px; line-height:1.5;}
+
+  .habit-add{display:flex; gap:10px; margin-bottom:14px;}
+  .habit-add input{flex:1;}
+  .habit-row{display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); flex-wrap:wrap;}
+  .habit-row .name{width:180px; font-size:13px; font-weight:700; flex-shrink:0;}
+  .habit-days{display:flex; gap:6px;}
+  .habit-day{width:28px; height:28px; border:1px solid var(--line); border-radius:50%; background:var(--card-bg); font-size:11px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--ink-soft); flex-direction:column; line-height:1;}
+  .habit-day.on{background:var(--moss); border-color:var(--moss); color:#fff;}
+  .habit-row .streak{font-size:11.5px; color:var(--ink-soft); margin-left:4px;}
+
+  .stat-mini{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:10px;}
+  .stat-pill{background:var(--card-bg); border:1px solid var(--line); border-radius:999px; padding:6px 14px; font-size:12px; display:flex; align-items:center; gap:7px;}
+  .archive-row{font-size:12.5px; color:var(--ink-soft); padding:3px 0;}
+
+  /* projects (linked trackers) */
+  .proj-summary-row{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:22px;}
+  .proj-summary-card{flex:1; min-width:220px; background:var(--card-bg); border:1px solid var(--line); border-left:4px solid var(--line); border-radius:var(--radius); padding:14px 16px; box-shadow:var(--shadow); cursor:pointer; transition:transform .12s;}
+  .proj-summary-card:hover{transform:translateY(-2px);}
+  .proj-summary-card .title{font-weight:700; font-size:13.5px; margin-bottom:4px;}
+  .proj-summary-card .pct{font-family:'PT Serif',serif; font-size:20px; font-weight:700;}
+  .proj-summary-card .bar-bg{background:var(--paper); border:1px solid var(--line); border-radius:6px; height:8px; overflow:hidden; margin-top:8px;}
+  .proj-summary-card .bar-fill{height:100%;}
+
+  .proj-block{margin-bottom:40px; scroll-margin-top:20px;}
+  .proj-head{display:flex; align-items:center; gap:20px; margin-bottom:18px; flex-wrap:wrap;}
+  .proj-ring-wrap{flex-shrink:0;}
+  .proj-ring-pct{font-family:'PT Serif',serif; font-weight:700; font-size:15px; fill:var(--ink);}
+  .proj-head h3{font-size:19px;}
+  .proj-head .proj-tagline{font-size:13px; color:var(--ink-soft); max-width:460px; margin-top:4px; line-height:1.5;}
+  .proj-stage{background:var(--card-bg); border:1px solid var(--line); border-radius:var(--radius); padding:20px 22px; margin-bottom:14px; box-shadow:var(--shadow); transition:border-color .25s, box-shadow .25s;}
+  .proj-stage.flash{border-color:var(--indigo); box-shadow:0 0 0 3px color-mix(in srgb, var(--indigo) 18%, transparent);}
+  .proj-stage-head{display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:4px;}
+  .proj-stage-title-row{display:flex; align-items:center; gap:11px;}
+  .proj-badge{width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:'PT Serif',serif; font-weight:700; font-size:13.5px; color:#fff; flex-shrink:0;}
+  .proj-stage-title{font-size:15.5px; font-weight:700;}
+  .proj-stage-sub{color:var(--ink-soft); font-size:12.5px; margin:3px 0 0 41px; max-width:520px; line-height:1.5;}
+  .proj-stage-count{font-size:12px; color:var(--ink-soft); font-weight:700; white-space:nowrap; padding-top:4px;}
+  .proj-progress-track{height:5px; background:var(--line); border-radius:4px; margin:14px 0 14px 41px; overflow:hidden;}
+  .proj-progress-fill{height:100%; border-radius:4px; transition:width .4s ease;}
+  .proj-task-list{list-style:none; margin:0 0 0 41px; padding:0; display:flex; flex-direction:column; gap:2px;}
+  .proj-task{display:flex; align-items:flex-start; gap:11px; padding:7px 8px; border-radius:6px; cursor:pointer; transition:background .15s;}
+  .proj-task:hover{background:var(--paper);}
+  .proj-task-box{width:18px; height:18px; border-radius:6px; border:1.8px solid var(--line); flex-shrink:0; margin-top:1.5px; display:flex; align-items:center; justify-content:center; background:var(--card-bg); transition:all .15s;}
+  .proj-task.done .proj-task-box{background:var(--moss); border-color:var(--moss);}
+  .proj-task-box svg{width:11px; height:11px; opacity:0; transform:scale(.5); transition:all .15s;}
+  .proj-task.done .proj-task-box svg{opacity:1; transform:scale(1);}
+  .proj-task-text{font-size:13.5px; line-height:1.4; padding-top:1px;}
+  .proj-task.done .proj-task-text{color:var(--ink-soft); text-decoration:line-through; text-decoration-color:var(--line);}
+
+  /* modal */
+  .modal-overlay{position:fixed; inset:0; background:rgba(20,20,17,.45); display:none; align-items:center; justify-content:center; z-index:50;}
+  .modal-overlay.show{display:flex;}
+  .modal{background:var(--card-bg); border-radius:10px; padding:24px 26px; width:min(480px, 92vw); max-height:86vh; overflow-y:auto; box-shadow:var(--shadow-lift);}
+  .modal h3{font-size:16px; margin-bottom:6px;}
+  .modal .hint{margin-bottom:14px;}
+  .modal textarea{height:90px; font-size:12px; font-family:monospace;}
+  .modal-row{display:flex; gap:8px; margin-top:10px; align-items:center;}
+  .modal-actions{display:flex; gap:8px; margin-top:16px; justify-content:flex-end;}
+  .status-line{font-size:12px; margin-top:10px; color:var(--ink-soft);}
+
+  @media (max-width:760px){
+    .rail{position:fixed; left:0; top:0; bottom:0; width:72px; padding:16px 0;}
+    .rail .label, .rail-brand .sub{display:none;}
+    .rail-brand{padding:0 0 16px; text-align:center;}
+    .tab{justify-content:center; padding:12px 0;}
+    .main{margin-left:72px; width:calc(100% - 72px);}
+    .topbar, .content{padding-left:16px; padding-right:16px;}
+    .venn-wrap{flex-direction:column; align-items:center;}
+    .quads{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+<div class="rail">
+  <div class="rail-brand"><div class="kanji">道</div><div class="sub">Кайдзен-планирование</div></div>
+  <div class="tab active" data-tab="ikigai"><span class="kanji">生</span><span class="label">Икигай</span></div>
+  <div class="tab" data-tab="mission"><span class="kanji">志</span><span class="label">Миссия и сферы</span></div>
+  <div class="tab" data-tab="projects"><span class="kanji">途</span><span class="label">Проекты</span></div>
+  <div class="tab" data-tab="inbox"><span class="kanji">空</span><span class="label">Инбокс</span><span class="badge" id="badge-inbox" style="display:none;"></span></div>
+  <div class="tab" data-tab="kanban"><span class="kanji">看</span><span class="label">Канбан</span></div>
+  <div class="tab" data-tab="kaizen"><span class="kanji">改</span><span class="label">Кайдзен и привычки</span></div>
+  <div class="rail-foot">
+    <button class="icon-btn ghost" id="btn-theme" title="Светлая/тёмная тема">◐</button>
+    <button class="icon-btn ghost" id="btn-sync" title="Синхронизация">⟲</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <h2 id="topbar-title">Икигай</h2>
+    <div class="tools">
+      <span class="sync-badge sync-off" id="sync-badge" title="Синхронизация не настроена"></span>
+      <button class="ghost small" id="btn-export">Экспорт</button>
+      <button class="ghost small" id="btn-import">Импорт</button>
+      <button class="danger small" id="btn-reset">Очистить всё</button>
+      <input type="file" id="file-import" accept="application/json" style="display:none">
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- IKIGAI -->
+    <div class="panel active" id="panel-ikigai">
+      <p class="hint">Икигай — точка, где встречаются то, что тебе нравится, что ты умеешь, что нужно людям и за что платят. Из этого рождается твоя миссия — ответ на вопрос «кто я и для чего я живу», без которого система планирования не будет работать.</p>
+      <div class="venn-wrap">
+        <svg class="venn" viewBox="0 0 400 400">
+          <circle cx="200" cy="145" r="128" fill="var(--vermillion)" opacity="0.18" stroke="var(--vermillion)" stroke-width="1.5"/>
+          <circle cx="200" cy="255" r="128" fill="var(--moss)" opacity="0.18" stroke="var(--moss)" stroke-width="1.5"/>
+          <circle cx="145" cy="200" r="128" fill="var(--indigo)" opacity="0.18" stroke="var(--indigo)" stroke-width="1.5"/>
+          <circle cx="255" cy="200" r="128" fill="var(--ochre)" opacity="0.18" stroke="var(--ochre)" stroke-width="1.5"/>
+          <text x="200" y="34" text-anchor="middle" font-size="12" font-family="PT Sans" fill="var(--ink)">ЧТО ЛЮБЛЮ</text>
+          <text x="200" y="376" text-anchor="middle" font-size="12" font-family="PT Sans" fill="var(--ink)">ЧТО НУЖНО МИРУ</text>
+          <text x="34" y="200" text-anchor="middle" font-size="12" font-family="PT Sans" fill="var(--ink)" transform="rotate(-90 34 200)">ЧТО УМЕЮ</text>
+          <text x="366" y="200" text-anchor="middle" font-size="12" font-family="PT Sans" fill="var(--ink)" transform="rotate(90 366 200)">ЗА ЧТО ПЛАТЯТ</text>
+          <circle cx="200" cy="200" r="30" fill="var(--paper)" stroke="var(--ink)" stroke-width="1"/>
+          <text x="200" y="204" text-anchor="middle" font-size="11" font-family="PT Serif" font-style="italic" fill="var(--ink)">икигай</text>
+        </svg>
+        <div class="quads">
+          <div class="quad"><label><span class="dot love"></span>Что я люблю делать</label><textarea id="ik-love" placeholder="Что дает энергию..."></textarea></div>
+          <div class="quad"><label><span class="dot skill"></span>Что у меня хорошо получается</label><textarea id="ik-skill" placeholder="Не просто «умею», а что получается сильно..."></textarea></div>
+          <div class="quad"><label><span class="dot need"></span>Что нужно людям</label><textarea id="ik-need" placeholder="Какую пользу я могу принести..."></textarea></div>
+          <div class="quad"><label><span class="dot paid"></span>За что мне платят</label><textarea id="ik-paid" placeholder="Что из этого приносит доход..."></textarea></div>
+        </div>
+      </div>
+      <div class="statement-box">
+        <h3 style="font-size:15px; margin-bottom:8px;">Черновик миссии — «кто я и для чего я живу»</h3>
+        <textarea id="ik-statement" placeholder="Например: прожить счастливую жизнь с пользой для общества и окружающей среды..."></textarea>
+      </div>
+    </div>
+
+    <!-- MISSION & SPHERES -->
+    <div class="panel" id="panel-mission">
+      <p class="hint">Здесь миссия закрепляется и раскладывается на пять сфер жизни. Смотри на баланс: если какая-то сфера пустая — это не ошибка, но именно так упускают целые куски жизни.</p>
+      <div class="statement-box" style="margin-bottom:24px;">
+        <h3 style="font-size:15px; margin-bottom:8px;">Моя миссия</h3>
+        <textarea id="mission-text" placeholder="Кто я и для чего я живу..." style="height:56px;"></textarea>
+      </div>
+      <div class="subhead"><span>Текущие проекты</span></div>
+      <div class="proj-summary-row" id="proj-summary-row"></div>
+      <div class="subhead"><span>Баланс по пяти сферам (по количеству целей)</span></div>
+      <div class="sphere-bars" id="sphere-bars"></div>
+      <div class="subhead"><span>Долгосрочные цели</span></div>
+      <div class="goal-form">
+        <input type="text" id="goal-title" placeholder="Название цели">
+        <select id="goal-sphere">
+          <option value="personal">Личностное развитие</option>
+          <option value="family">Семья</option>
+          <option value="business">Бизнес</option>
+          <option value="society">Общество</option>
+          <option value="hobby">Хобби</option>
+        </select>
+        <select id="goal-horizon">
+          <option value="Год">Год</option>
+          <option value="3 года">3 года</option>
+          <option value="5–10 лет">5–10 лет</option>
+        </select>
+        <button id="btn-add-goal">Добавить</button>
+      </div>
+      <div class="goal-list" id="goal-list"></div>
+    </div>
+
+    <!-- PROJECTS (linked trackers) -->
+    <div class="panel" id="panel-projects">
+      <p class="hint">Твои проекты, привязанные к общей системе: прогресс считается здесь же, сохраняется и синхронизируется вместе со всем остальным — отдельные файлы трекеров больше не нужны.</p>
+      <div id="projects-root"></div>
+    </div>
+
+    <!-- INBOX -->
+    <div class="panel" id="panel-inbox">
+      <p class="hint">Главный приём кайдзен-планирования: выгрузи из головы вообще всё — каждая мысль получает свою карточку. Потом каждую карточку пропускаешь через два фильтра: «Хочу или Должен» (чью волю ты выполняешь), затем фильтр миссии (делает счастливее / полезно обществу / полезно природе). Всё, что не проходит ни одного пункта фильтра миссии — в корзину.</p>
+      <div class="inbox-add">
+        <input type="text" id="inbox-text" placeholder="Запиши мысль, желание, дело, тревогу — что угодно...">
+        <button id="btn-add-inbox">Выгрузить на карточку</button>
+      </div>
+      <div id="inbox-list"></div>
+    </div>
+
+    <!-- KANBAN -->
+    <div class="panel" id="panel-kanban">
+      <p class="hint">Годовая доска — куда вообще падает мечта (в каком году это реально сделать). Месячная доска — куда попадают дела этого месяца, с учётом «на чьей стороне мяч»: ждёшь ответа от другого человека, или дело зависит от тебя. Карточки перетаскиваются пальцем так же, как мышью.</p>
+
+      <div class="kanban-block">
+        <div class="subhead"><span>Годовая доска</span></div>
+        <div class="year-picker" id="year-picker"></div>
+        <div class="kanban-form">
+          <input type="text" id="year-card-title" placeholder="Что нужно сделать в этом году">
+          <select id="year-card-sphere">
+            <option value="personal">Личное</option><option value="family">Семья</option>
+            <option value="business">Бизнес</option><option value="society">Общество</option><option value="hobby">Хобби</option>
+          </select>
+          <button id="btn-add-year-card">Добавить</button>
+        </div>
+        <div class="board">
+          <div class="col" data-col="todo" data-board="year"><h3>Нужно сделать</h3><div class="drop-zone" id="year-todo"></div></div>
+          <div class="col" data-col="planned" data-board="year"><h3>Запланировано</h3><div class="drop-zone" id="year-planned"></div></div>
+          <div class="col" data-col="done" data-board="year"><h3>Сделано</h3><div class="drop-zone" id="year-done"></div></div>
+        </div>
+      </div>
+
+      <div class="kanban-block">
+        <div class="subhead"><span id="month-label">Месячная доска</span>
+          <button class="ghost small" id="btn-rollover">Завершить месяц →</button>
+        </div>
+        <div class="kanban-form">
+          <input type="text" id="month-card-title" placeholder="Задача на этот месяц">
+          <select id="month-card-sphere">
+            <option value="personal">Личное</option><option value="family">Семья</option>
+            <option value="business">Бизнес</option><option value="society">Общество</option><option value="hobby">Хобби</option>
+          </select>
+          <button id="btn-add-month-card">Добавить</button>
+        </div>
+        <div class="board">
+          <div class="col" data-col="todo" data-board="month"><h3>Нужно сделать</h3><div class="drop-zone" id="month-todo"></div></div>
+          <div class="col" data-col="planned" data-board="month"><h3>Запланировано</h3><div class="drop-zone" id="month-planned"></div></div>
+          <div class="col" data-col="waiting" data-board="month"><h3>Мяч на его стороне</h3><div class="drop-zone" id="month-waiting"></div></div>
+          <div class="col" data-col="mine" data-board="month"><h3>Мяч на моей стороне</h3><div class="drop-zone" id="month-mine"></div></div>
+          <div class="col" data-col="today" data-board="month"><h3>Сегодня</h3><div class="drop-zone" id="month-today"></div></div>
+          <div class="col" data-col="done" data-board="month"><h3>Сделано</h3><div class="drop-zone" id="month-done"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KAIZEN + HABITS -->
+    <div class="panel" id="panel-kaizen">
+      <p class="hint">Кайдзен — маленький шаг каждый день, а не рывок. Раз в месяц пересматривай записи: что показала статистика, куда нужно немного добавить внимания.</p>
+      <div class="kaizen-form">
+        <div class="row"><div class="field"><label>Дата</label><input type="date" id="kz-date"></div></div>
+        <div class="row"><div class="field"><label>Маленький шаг, который я сделал(а)</label><textarea id="kz-do" style="height:46px"></textarea></div></div>
+        <div class="row">
+          <div class="field"><label>Что это показало / что заметил(а)</label><textarea id="kz-check" style="height:46px"></textarea></div>
+          <div class="field"><label>Что скорректирую в следующий раз</label><textarea id="kz-act" style="height:46px"></textarea></div>
+        </div>
+        <button id="btn-add-kaizen">Записать в журнал</button>
+      </div>
+
+      <div class="subhead"><span>Закрыто карточек в этом месяце по сферам</span></div>
+      <div class="stat-mini" id="stat-mini"></div>
+      <div id="archive-list"></div>
+
+      <div id="kaizen-list"></div>
+
+      <div class="subhead" style="margin-top:34px;"><span>Рутинные привычки (не смешивать с канбаном — рутина живёт здесь)</span></div>
+      <div class="habit-add">
+        <input type="text" id="habit-name" placeholder="Например: подъём в 6:00, час на кайдзен-планирование...">
+        <button id="btn-add-habit">Добавить привычку</button>
+      </div>
+      <div id="habit-list"></div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<!-- SYNC MODAL -->
+<div class="modal-overlay" id="sync-modal">
+  <div class="modal">
+    <h3>Синхронизация между устройствами</h3>
+    <p class="hint">Работает через твой собственный бесплатный проект Firebase. Вставь конфигурацию из консоли Firebase (JSON) и придумай код синхронизации — на другом устройстве введи тот же код, и данные будут обновляться на обоих.</p>
+    <label style="font-size:12px; font-weight:700;">Конфигурация Firebase (вставь объект firebaseConfig)</label>
+    <textarea id="sync-config-input" placeholder='{"apiKey":"...","projectId":"...","appId":"..."}'></textarea>
+    <div class="modal-row">
+      <input type="text" id="sync-id-input" placeholder="код синхронизации" style="flex:1;">
+      <button class="ghost small" id="btn-gen-syncid">Сгенерировать</button>
+    </div>
+    <div class="status-line" id="sync-status-line"></div>
+    <div class="modal-actions">
+      <button class="danger" id="btn-sync-disable">Отключить</button>
+      <button class="ghost" id="btn-sync-close">Закрыть</button>
+      <button id="btn-sync-save">Сохранить и подключить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   DATA MODEL
+============================================================ */
+const sphereLabel = {personal:'Личностное развитие', family:'Семья', business:'Бизнес', society:'Общество', hobby:'Хобби'};
+const sphereColor = {personal:'var(--indigo)', family:'var(--moss)', business:'var(--ochre)', society:'var(--vermillion)', hobby:'var(--plum)'};
+const monthNamesNom = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function monthLabelNow(){ return new Date().toISOString().slice(0,7); }
+function formatMonthLabel(label){
+  if(!label) return '';
+  const [y,m] = label.split('-').map(Number);
+  return (monthNamesNom[m-1]||'') + ' ' + y;
+}
+
+function defaultState(){
+  return {
+    ikigai:{love:'',skill:'',need:'',paid:'',statement:''},
+    mission:'',
+    goals:[],
+    inbox:[],
+    kanban:{
+      currentYear: new Date().getFullYear(),
+      extraYears: [],
+      years:{},
+      month:{label: monthLabelNow(), todo:[], planned:[], waiting:[], mine:[], today:[], done:[]},
+      monthArchive: []
+    },
+    kaizen:[],
+    habits:[],
+    projects: defaultProjects(),
+    _meta:{updatedAt:0}
+  };
+}
+function pt(id, text){ return {id, text, done:false}; }
+function defaultProjects(){
+  return {
+    youtube:{
+      title:'Путь к монетизации YouTube',
+      tagline:'От первого видео до первых выплат — пять этапов.',
+      sphere:'business',
+      milestones:[
+        {num:'500', label:'подписчиков — базовый уровень (донаты)'},
+        {num:'1 000', label:'подписчиков — полный YPP (реклама)'},
+        {num:'4 000ч', label:'просмотра за 12 мес. — или 10 млн Shorts за 90 дн.'}
+      ],
+      stages:[
+        {id:'yt-foundation', title:'Фундамент канала', sub:'До первой публикации: базовая настройка, ниша и первые заготовки контента.', tasks:[
+          pt('yt-f-1','Создать / настроить канал в YouTube Studio'),
+          pt('yt-f-2','Оформить оформление: аватар, баннер, описание'),
+          pt('yt-f-3','Определить чёткую нишу и формат (длинные ролики / Shorts)'),
+          pt('yt-f-4','Подключить Google AdSense аккаунт заранее'),
+          pt('yt-f-5','Записать и смонтировать первые 3 видео'),
+        ]},
+        {id:'yt-launch', title:'Запуск и ритм', sub:'Первые публикации и выход на регулярный график.', tasks:[
+          pt('yt-l-1','Опубликовать первые 3 публичных видео'),
+          pt('yt-l-2','Настроить постоянное расписание выхода контента'),
+          pt('yt-l-3','Оптимизировать заголовки, обложки и описания под поиск'),
+          pt('yt-l-4','Начать отслеживать watch time и удержание в аналитике'),
+          pt('yt-l-5','Активно отвечать на первые комментарии'),
+        ]},
+        {id:'yt-base', title:'Базовый уровень YPP', sub:'Первая ступень входа в программу партнёров — донаты вместо рекламы.', tasks:[
+          pt('yt-b-1','Набрать 500 подписчиков'),
+          pt('yt-b-2','Набрать 3 000 часов просмотра за 12 месяцев (или 3 млн просмотров Shorts за 90 дней)'),
+          pt('yt-b-3','Подать заявку на базовый уровень YPP через «Заработок»'),
+          pt('yt-b-4','Включить Super Thanks / Super Chat / членства после одобрения'),
+        ]},
+        {id:'yt-full', title:'Полный YPP + реклама', sub:'Выход на рекламный доход — основной источник для большинства каналов.', tasks:[
+          pt('yt-u-1','Набрать 1 000 подписчиков'),
+          pt('yt-u-2','Набрать 4 000 часов просмотра за 12 мес. (или 10 млн просмотров Shorts за 90 дней)'),
+          pt('yt-u-3','Подать заявку на полный YPP и пройти ревью канала'),
+          pt('yt-u-4','Включить показ рекламы (pre-roll, mid-roll, overlay)'),
+          pt('yt-u-5','Проверить первую начисленную сумму в Studio Analytics'),
+        ]},
+        {id:'yt-diversify', title:'Диверсификация дохода', sub:'Устойчивый доход из нескольких источников, а не только реклама.', tasks:[
+          pt('yt-d-1','Запустить платные членства канала'),
+          pt('yt-d-2','Подключить YouTube Shopping / мерч'),
+          pt('yt-d-3','Найти первых спонсоров / рекламные интеграции'),
+          pt('yt-d-4','Добавить партнёрские ссылки в описания'),
+          pt('yt-d-5','Оценить первый месяц дохода и скорректировать стратегию'),
+        ]},
+      ]
+    },
+    homo:{
+      title:'Путь Хо-Мо',
+      tagline:'От первого любопытства до наставника платформы — пять стадий взросления персонажа.',
+      sphere:'hobby',
+      milestones:[],
+      stages:[
+        {id:'homo-curious', title:'Curious · Любопытный', sub:'Фундамент: кто такой Хо-Мо, как он выглядит и говорит — ещё до первого публичного шага.', tasks:[
+          pt('h-c-1','Выбрать финальный визуальный дизайн из кандидатов'),
+          pt('h-c-2','Собрать референс-лист: анфас, 3/4, профиль + мимика'),
+          pt('h-c-3','Завершить Character Bible v1.0'),
+          pt('h-c-4','Определить манеру речи и стиль юмора'),
+          pt('h-c-5','Выбрать голос (озвучка / синтез речи)'),
+          pt('h-c-6','Продумать формат первого простого видео'),
+        ]},
+        {id:'homo-explorer', title:'Explorer · Исследователь', sub:'Первые шаги наружу: Хо-Мо выходит к зрителю и пробует разные форматы контента.', tasks:[
+          pt('h-e-1','Опубликовать первое видео на канале'),
+          pt('h-e-2','Настроить регулярный график публикаций'),
+          pt('h-e-3','Протестировать 2–3 формата коротких видео'),
+          pt('h-e-4','Собрать первую обратную связь от зрителей'),
+          pt('h-e-5','Сформировать первое ядро аудитории'),
+        ]},
+        {id:'homo-creator', title:'Creator · Создатель', sub:'Стабильный ритм: у Хо-Мо появляется узнаваемый стиль и растущая аудитория.', tasks:[
+          pt('h-r-1','Выйти на регулярный устойчивый график выхода видео'),
+          pt('h-r-2','Закрепить фирменный стиль подачи контента'),
+          pt('h-r-3','Нарастить подписчиков до первой заметной отметки'),
+          pt('h-r-4','Начать монетизацию канала'),
+          pt('h-r-5','Собрать библиотеку тем и сценариев на будущее'),
+        ]},
+        {id:'homo-thinker', title:'Thinker · Мыслитель', sub:'Контент взрослеет: Хо-Мо начинает поднимать более глубокие, образовательные темы.', tasks:[
+          pt('h-t-1','Ввести образовательную линию контента'),
+          pt('h-t-2','Углубить взаимодействие с сообществом зрителей'),
+          pt('h-t-3','Заложить основу будущей EdTech-платформы'),
+          pt('h-t-4','Проработать связь тем канала с идеей критического мышления'),
+        ]},
+        {id:'homo-mentor', title:'Mentor · Наставник', sub:'Раскрытие роли: Хо-Мо становится лицом образовательной платформы (MVP 0.1 «вопрос → ответ → благодарность»).', tasks:[
+          pt('h-m-1','Подготовить момент раскрытия роли Хо-Мо'),
+          pt('h-m-2','Запустить EdTech-платформу с Хо-Мо как лицом проекта'),
+          pt('h-m-3','Интегрировать канал и платформу в единую систему'),
+          pt('h-m-4','Масштабировать охват и образовательный эффект'),
+        ]},
+      ]
+    },
+    java:{
+      title:'Путь в Java/Backend',
+      tagline:'От основ синтаксиса до первой junior-позиции — девять месячных проектов.',
+      sphere:'personal',
+      milestones:[
+        {num:'9', label:'месячных проектов, опубликованных на GitHub'},
+        {num:'1', label:'рабочий MVP: консоль → Spring Boot REST API'},
+        {num:'Junior', label:'первая позиция backend-разработчика'}
+      ],
+      stages:[
+        {id:'java-basics', title:'Основы Java', sub:'Месяц 1: синтаксис, переменные, циклы, методы — до первого консольного калькулятора.', tasks:[
+          pt('j-b-1','Настроить IDE и первый проект («Hello world»)'),
+          pt('j-b-2','Освоить переменные, типы данных и строковую конкатенацию'),
+          pt('j-b-3','Разобраться с условиями и циклами'),
+          pt('j-b-4','Написать первые собственные методы'),
+          pt('j-b-5','Понять, почему main статический'),
+          pt('j-b-6','Собрать консольный калькулятор как первый мини-проект'),
+        ]},
+        {id:'java-oop', title:'ООП и консольный MVP', sub:'Месяцы 2–3: объектно-ориентированный подход и первая версия учебного MVP.', tasks:[
+          pt('j-o-1','Освоить классы, объекты, инкапсуляцию'),
+          pt('j-o-2','Изучить наследование и полиморфизм'),
+          pt('j-o-3','Освоить базовые коллекции (List, Map, Set)'),
+          pt('j-o-4','Спроектировать классы User / Question / Answer / Gratitude'),
+          pt('j-o-5','Собрать консольный MVP «вопрос → ответ → благодарность»'),
+          pt('j-o-6','Добавить роль Teacher поверх базового MVP'),
+        ]},
+        {id:'java-spring', title:'Spring Boot и REST API', sub:'Месяцы 4–5: переход от консоли к веб-сервису.', tasks:[
+          pt('j-s-1','Разобраться с Maven/Gradle и структурой Spring-проекта'),
+          pt('j-s-2','Поднять первый Spring Boot сервис'),
+          pt('j-s-3','Спроектировать и реализовать REST-эндпоинты MVP'),
+          pt('j-s-4','Освоить слои контроллер/сервис/репозиторий'),
+          pt('j-s-5','Протестировать API через Postman/curl'),
+        ]},
+        {id:'java-data', title:'БД, Docker и безопасность', sub:'Месяц 6: данные переезжают из памяти в PostgreSQL, сервис — в контейнер.', tasks:[
+          pt('j-d-1','Освоить SQL и спроектировать схему БД под MVP'),
+          pt('j-d-2','Подключить PostgreSQL через JDBC/JPA'),
+          pt('j-d-3','Настроить базовую аутентификацию/авторизацию'),
+          pt('j-d-4','Упаковать сервис в Docker'),
+          pt('j-d-5','Задеплоить рабочую версию сервиса'),
+        ]},
+        {id:'java-architecture', title:'Архитектура и расширение MVP', sub:'Месяцы 7–8: усложнение продукта и инженерная культура.', tasks:[
+          pt('j-a-1','Изучить основные паттерны проектирования'),
+          pt('j-a-2','Добавить комментарии и теги к MVP'),
+          pt('j-a-3','Разобраться с git-флоу и командной работой над кодом'),
+          pt('j-a-4','Написать unit-тесты для ключевой логики'),
+          pt('j-a-5','Провести ревью и рефакторинг накопленного кода'),
+        ]},
+        {id:'java-job', title:'Портфолио и поиск работы', sub:'Месяц 9: упаковка результата и выход на рынок труда.', tasks:[
+          pt('j-j-1','Привести все 9 проектов в порядок на GitHub'),
+          pt('j-j-2','Собрать портфолио-резюме на английском и русском'),
+          pt('j-j-3','Подготовиться к типовым техническим собеседованиям'),
+          pt('j-j-4','Откликнуться на первые junior backend вакансии'),
+          pt('j-j-5','Пройти первое собеседование'),
+        ]},
+      ]
+    }
+  };
+}
+let state = defaultState();
+
+function isPlainObject(v){ return v && typeof v==='object' && !Array.isArray(v); }
+function deepMerge(base, incoming){
+  if(!isPlainObject(incoming)) return incoming===undefined ? base : incoming;
+  const result = {...base};
+  for(const k of Object.keys(base)){
+    if(k in incoming){
+      result[k] = isPlainObject(base[k]) ? deepMerge(base[k], incoming[k]) : incoming[k];
+    }
+  }
+  for(const k of Object.keys(incoming)){
+    if(!(k in base)) result[k] = incoming[k];
+  }
+  return result;
+}
+// Defensive normalization: guarantees every array/object the renderer
+// touches actually exists, however old or malformed an imported/synced
+// file is. This is what stops a bad import from crashing the app.
+function normalizeState(s){
+  s = deepMerge(defaultState(), s || {});
+  const m = s.kanban.month;
+  ['todo','planned','waiting','mine','today','done'].forEach(c=>{ if(!Array.isArray(m[c])) m[c]=[]; });
+  if(!m.label) m.label = monthLabelNow();
+  if(!Array.isArray(s.kanban.monthArchive)) s.kanban.monthArchive = [];
+  if(!Array.isArray(s.kanban.extraYears)) s.kanban.extraYears = [];
+  if(!isPlainObject(s.kanban.years)) s.kanban.years = {};
+  Object.keys(s.kanban.years).forEach(y=>{
+    const yd = s.kanban.years[y];
+    ['todo','planned','done'].forEach(c=>{ if(!Array.isArray(yd[c])) yd[c]=[]; });
+  });
+  if(!Array.isArray(s.goals)) s.goals=[];
+  if(!Array.isArray(s.inbox)) s.inbox=[];
+  if(!Array.isArray(s.kaizen)) s.kaizen=[];
+  if(!Array.isArray(s.habits)) s.habits=[];
+  s.habits.forEach(h=>{ if(!isPlainObject(h.log)) h.log={}; });
+  if(!isPlainObject(s._meta)) s._meta = {updatedAt:0};
+  if(!isPlainObject(s.projects)) s.projects = defaultProjects();
+  Object.keys(defaultProjects()).forEach(key=>{
+    if(!isPlainObject(s.projects[key])) s.projects[key] = defaultProjects()[key];
+    if(!Array.isArray(s.projects[key].stages)) s.projects[key].stages = defaultProjects()[key].stages;
+  });
+  return s;
+}
+function yearData(y){
+  if(!state.kanban.years[y]) state.kanban.years[y] = {todo:[],planned:[],done:[]};
+  return state.kanban.years[y];
+}
+function escapeHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function uid(prefix){ return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+/* ============================================================
+   PERSISTENCE: IndexedDB (always) + optional Firebase cloud sync
+============================================================ */
+const DB_NAME='rost-sistema-db', STORE='kv';
+function idbOpen(){
+  return new Promise((resolve,reject)=>{
+    const req = indexedDB.open(DB_NAME,1);
+    req.onupgradeneeded = ()=> req.result.createObjectStore(STORE);
+    req.onsuccess = ()=> resolve(req.result);
+    req.onerror = ()=> reject(req.error);
+  });
+}
+async function idbGet(key){
+  const db = await idbOpen();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(STORE,'readonly');
+    const r=tx.objectStore(STORE).get(key);
+    r.onsuccess=()=>resolve(r.result);
+    r.onerror=()=>reject(r.error);
+  });
+}
+async function idbSet(key,val){
+  const db = await idbOpen();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(STORE,'readwrite');
+    tx.objectStore(STORE).put(val,key);
+    tx.oncomplete=()=>resolve();
+    tx.onerror=()=>reject(tx.error);
+  });
+}
+let saveTimer=null;
+function scheduleSave(){
+  state._meta.updatedAt = Date.now();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{
+    idbSet('state', state).catch(()=>{});
+    pushToCloudIfConfigured();
+  }, 500);
+}
+
+/* ---------- Firebase (optional, user-configured) ---------- */
+let fbApp=null, fbDb=null, fbUnsub=null;
+function getSyncConfig(){ try{ return JSON.parse(localStorage.getItem('rost_sync_config')||'null'); }catch(e){ return null; } }
+function setSyncConfig(cfg){ localStorage.setItem('rost_sync_config', JSON.stringify(cfg)); }
+function clearSyncConfig(){ localStorage.removeItem('rost_sync_config'); }
+function parseLooseConfig(text){
+  try{ return JSON.parse(text); }catch(e){}
+  try{
+    let t = text.trim().replace(/^[a-zA-Z_$][\w$]*\s*=\s*/,'');
+    t = t.replace(/(['"])?([a-zA-Z_$][\w$]*)\1?\s*:/g, '"$2":');
+    t = t.replace(/'/g, '"');
+    t = t.replace(/,(\s*[}\]])/g, '$1');
+    return JSON.parse(t);
+  }catch(e){ return null; }
+}
+function loadFirebaseScripts(){
+  if(window.firebase) return Promise.resolve();
+  const urls = [
+    'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js',
+    'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js',
+    'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js'
+  ];
+  return urls.reduce((p,url)=> p.then(()=> new Promise((res,rej)=>{
+    const s=document.createElement('script'); s.src=url; s.onload=res; s.onerror=rej; document.head.appendChild(s);
+  })), Promise.resolve());
+}
+function updateSyncBadge(status){
+  const el = document.getElementById('sync-badge'); if(!el) return;
+  const map = { off:['Синхронизация не настроена'], connecting:['Подключение...'],
+    synced:['Синхронизировано'], error:['Ошибка синхронизации — работаем офлайн'] };
+  el.className = 'sync-badge sync-'+status;
+  el.title = (map[status]||map.off)[0];
+}
+async function initFirebaseIfConfigured(){
+  const cfg = getSyncConfig();
+  if(!cfg || !cfg.firebaseConfig || !cfg.syncId){ updateSyncBadge('off'); return; }
+  updateSyncBadge('connecting');
+  try{
+    await loadFirebaseScripts();
+    if(!fbApp){
+      try{ fbApp = firebase.initializeApp(cfg.firebaseConfig); }
+      catch(e){ fbApp = firebase.app(); }
+    }
+    fbDb = firebase.firestore();
+    try{ await fbDb.enablePersistence({synchronizeTabs:true}); }catch(e){ /* multi-tab / unsupported, fine */ }
+    await firebase.auth().signInAnonymously();
+    const docRef = fbDb.collection('syncs').doc(cfg.syncId);
+    if(fbUnsub) fbUnsub();
+    fbUnsub = docRef.onSnapshot(snap=>{
+      if(!snap.exists){
+        docRef.set({state: state, updatedAt: state._meta.updatedAt || Date.now()}).catch(()=>{});
+        updateSyncBadge('synced'); return;
+      }
+      const remote = snap.data();
+      const remoteUpdated = remote.updatedAt || 0;
+      const localUpdated = (state._meta && state._meta.updatedAt) || 0;
+      if(remoteUpdated > localUpdated + 800){
+        state = normalizeState(remote.state);
+        idbSet('state', state).catch(()=>{});
+        renderAll();
+      }
+      updateSyncBadge('synced');
+    }, err=>{ console.warn(err); updateSyncBadge('error'); });
+  }catch(e){
+    console.warn('Firebase init failed', e);
+    updateSyncBadge('error');
+  }
+}
+function pushToCloudIfConfigured(){
+  const cfg = getSyncConfig();
+  if(!cfg || !fbDb) return;
+  fbDb.collection('syncs').doc(cfg.syncId).set({state, updatedAt: state._meta.updatedAt}).catch(()=> updateSyncBadge('error'));
+}
+
+/* ============================================================
+   TABS
+============================================================ */
+const titles = {ikigai:'Икигай', mission:'Миссия и сферы', projects:'Проекты', inbox:'Инбокс', kanban:'Канбан', kaizen:'Кайдзен и привычки'};
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('panel-'+t.dataset.tab).classList.add('active');
+    document.getElementById('topbar-title').textContent = titles[t.dataset.tab];
+  });
+});
+
+/* ============================================================
+   IKIGAI
+============================================================ */
+['love','skill','need','paid'].forEach(k=>{
+  document.getElementById('ik-'+k).addEventListener('input', e=>{ state.ikigai[k]=e.target.value; scheduleSave(); });
+});
+document.getElementById('ik-statement').addEventListener('input', e=>{ state.ikigai.statement=e.target.value; scheduleSave(); });
+function renderIkigai(){
+  ['love','skill','need','paid'].forEach(k=> document.getElementById('ik-'+k).value = state.ikigai[k]);
+  document.getElementById('ik-statement').value = state.ikigai.statement;
+}
+
+/* ============================================================
+   MISSION & SPHERES
+============================================================ */
+document.getElementById('mission-text').addEventListener('input', e=>{ state.mission = e.target.value; scheduleSave(); });
+document.getElementById('btn-add-goal').addEventListener('click',()=>{
+  const title = document.getElementById('goal-title').value.trim();
+  if(!title) return;
+  state.goals.push({id:uid('g'), title, sphere:document.getElementById('goal-sphere').value, horizon:document.getElementById('goal-horizon').value});
+  document.getElementById('goal-title').value='';
+  scheduleSave(); renderMission();
+});
+function renderMission(){
+  document.getElementById('mission-text').value = state.mission;
+  renderProjSummary();
+  const counts = {personal:0,family:0,business:0,society:0,hobby:0};
+  state.goals.forEach(g=> counts[g.sphere]=(counts[g.sphere]||0)+1);
+  const max = Math.max(1, ...Object.values(counts));
+  const bars = document.getElementById('sphere-bars');
+  bars.innerHTML = Object.keys(sphereLabel).map(s=>`
+    <div class="sphere-row">
+      <span class="name">${sphereLabel[s]}</span>
+      <span class="bar-bg"><span class="bar-fill" style="width:${(counts[s]/max*100)}%; background:${sphereColor[s]}"></span></span>
+      <span class="count">${counts[s]}</span>
+    </div>`).join('');
+  const list = document.getElementById('goal-list');
+  list.innerHTML='';
+  if(state.goals.length===0){ list.innerHTML = '<p class="empty">Пока нет целей — добавь первую выше.</p>'; return; }
+  state.goals.forEach(g=>{
+    const div = document.createElement('div');
+    div.className='goal-card';
+    div.innerHTML = `<span class="dot" style="background:${sphereColor[g.sphere]}"></span>
+      <div class="body"><div class="title">${escapeHtml(g.title)}</div><div class="meta">${sphereLabel[g.sphere]} · горизонт: ${g.horizon}</div></div>
+      <button class="danger small" data-id="${g.id}">Удалить</button>`;
+    div.querySelector('button').addEventListener('click',()=>{ state.goals = state.goals.filter(x=>x.id!==g.id); scheduleSave(); renderMission(); });
+    list.appendChild(div);
+  });
+}
+
+/* ============================================================
+   INBOX
+============================================================ */
+document.getElementById('btn-add-inbox').addEventListener('click',()=>{
+  const text = document.getElementById('inbox-text').value.trim();
+  if(!text) return;
+  state.inbox.push({id:uid('i'), text, type:null, happy:false, society:false, nature:false, sphere:'', targetYear: state.kanban.currentYear});
+  document.getElementById('inbox-text').value='';
+  scheduleSave(); renderInbox();
+});
+function availableYears(){
+  const now = new Date().getFullYear();
+  const years = new Set([now, now+1, now+2, now+3, ...Object.keys(state.kanban.years).map(Number), ...state.kanban.extraYears]);
+  return [...years].sort((a,b)=>a-b);
+}
+function renderInbox(){
+  const list = document.getElementById('inbox-list');
+  const badge = document.getElementById('badge-inbox');
+  if(state.inbox.length){ badge.style.display='inline-block'; badge.textContent = state.inbox.length; } else { badge.style.display='none'; }
+  list.innerHTML='';
+  if(state.inbox.length===0){ list.innerHTML = '<p class="empty">Инбокс пуст — выгрузи мысли выше, пока в голове не станет пусто.</p>'; return; }
+  const years = availableYears();
+  state.inbox.forEach(item=>{
+    const div = document.createElement('div');
+    div.className='inbox-item';
+    div.innerHTML = `
+      <div class="text">${escapeHtml(item.text)} <button class="rm" style="float:right;position:static;border:none;background:none;color:var(--vermillion);cursor:pointer;">✕</button></div>
+      <div class="row">
+        <span style="font-size:12px;color:var(--ink-soft);">Это моё «хочу» или чужое «должен»?</span>
+        <div class="toggle-group">
+          <button class="small ${item.type==='want'?'on':''}" data-act="want">Хочу</button>
+          <button class="small ${item.type==='must'?'on':''}" data-act="must">Должен</button>
+        </div>
+      </div>
+      <div class="row">
+        <label class="filter-check"><input type="checkbox" data-flag="happy" ${item.happy?'checked':''}> делает счастливее</label>
+        <label class="filter-check"><input type="checkbox" data-flag="society" ${item.society?'checked':''}> полезно обществу</label>
+        <label class="filter-check"><input type="checkbox" data-flag="nature" ${item.nature?'checked':''}> полезно природе</label>
+      </div>
+      <div class="row">
+        <select data-role="sphere">
+          <option value="">— выбери сферу —</option>
+          ${Object.keys(sphereLabel).map(s=>`<option value="${s}" ${item.sphere===s?'selected':''}>${sphereLabel[s]}</option>`).join('')}
+        </select>
+        <select data-role="year">
+          ${years.map(y=>`<option value="${y}" ${item.targetYear===y?'selected':''}>${y} год</option>`).join('')}
+        </select>
+      </div>
+      <div class="actions">
+        <button class="small" data-act="send">Отправить в годовой канбан</button>
+        <button class="danger small" data-act="trash">В корзину (не мой фильтр)</button>
+      </div>`;
+    div.querySelector('.rm').addEventListener('click', ()=>{ state.inbox = state.inbox.filter(x=>x.id!==item.id); scheduleSave(); renderInbox(); });
+    div.querySelectorAll('.toggle-group button').forEach(b=> b.addEventListener('click',()=>{ item.type = b.dataset.act; scheduleSave(); renderInbox(); }));
+    div.querySelectorAll('input[type=checkbox]').forEach(c=> c.addEventListener('change', ()=>{ item[c.dataset.flag] = c.checked; scheduleSave(); }));
+    div.querySelector('select[data-role=sphere]').addEventListener('change', e=>{ item.sphere = e.target.value; scheduleSave(); });
+    div.querySelector('select[data-role=year]').addEventListener('change', e=>{ item.targetYear = Number(e.target.value); scheduleSave(); });
+    div.querySelector('[data-act=trash]').addEventListener('click', ()=>{ state.inbox = state.inbox.filter(x=>x.id!==item.id); scheduleSave(); renderInbox(); });
+    div.querySelector('[data-act=send]').addEventListener('click', ()=>{
+      if(!item.happy && !item.society && !item.nature){ alert('Ни один пункт фильтра миссии не отмечен — по методике это кандидат в корзину, а не в канбан.'); return; }
+      if(!item.sphere){ alert('Выбери, к какой из пяти сфер это относится.'); return; }
+      yearData(item.targetYear).todo.push({id:uid('c'), title:item.text, sphere:item.sphere});
+      state.inbox = state.inbox.filter(x=>x.id!==item.id);
+      scheduleSave(); renderInbox(); renderKanban();
+    });
+    list.appendChild(div);
+  });
+}
+
+/* ============================================================
+   KANBAN (pointer-based drag & drop — works with mouse AND touch)
+============================================================ */
+function renderYearPicker(){
+  const wrap = document.getElementById('year-picker');
+  wrap.innerHTML='';
+  availableYears().forEach(y=>{
+    const b = document.createElement('button');
+    b.className = 'small' + (y===state.kanban.currentYear?' on':'');
+    b.textContent = y;
+    b.addEventListener('click', ()=>{ state.kanban.currentYear = y; scheduleSave(); renderKanban(); });
+    wrap.appendChild(b);
+  });
+  const addWrap = document.createElement('div'); addWrap.className='year-add';
+  addWrap.innerHTML = `<input type="number" id="year-add-input" placeholder="2035"><button class="ghost small" id="btn-add-year">+ год</button>`;
+  wrap.appendChild(addWrap);
+  document.getElementById('btn-add-year').addEventListener('click', ()=>{
+    const v = Number(document.getElementById('year-add-input').value);
+    if(!v || v<2000 || v>2200) return;
+    if(!state.kanban.extraYears.includes(v)) state.kanban.extraYears.push(v);
+    state.kanban.currentYear = v;
+    scheduleSave(); renderKanban();
+  });
+}
+document.getElementById('btn-add-year-card').addEventListener('click',()=>{
+  const title = document.getElementById('year-card-title').value.trim();
+  if(!title) return;
+  yearData(state.kanban.currentYear).todo.push({id:uid('c'), title, sphere:document.getElementById('year-card-sphere').value});
+  document.getElementById('year-card-title').value='';
+  scheduleSave(); renderKanban();
+});
+document.getElementById('btn-add-month-card').addEventListener('click',()=>{
+  const title = document.getElementById('month-card-title').value.trim();
+  if(!title) return;
+  state.kanban.month.todo.push({id:uid('c'), title, sphere:document.getElementById('month-card-sphere').value});
+  document.getElementById('month-card-title').value='';
+  scheduleSave(); renderKanban();
+});
+document.getElementById('btn-rollover').addEventListener('click', ()=>{
+  if(!confirm('Завершить текущий месяц? Выполненное уйдёт в годовую доску, а незавершённое перенесётся в новый месяц.')) return;
+  rolloverMonth();
+});
+function rolloverMonth(){
+  const m = state.kanban.month;
+  const counts = {personal:0,family:0,business:0,society:0,hobby:0};
+  m.done.forEach(c=> counts[c.sphere]=(counts[c.sphere]||0)+1);
+  state.kanban.monthArchive.unshift({label:m.label, total:m.done.length, counts});
+  yearData(state.kanban.currentYear).done.push(...m.done);
+  const carry = [...m.todo, ...m.planned, ...m.waiting, ...m.mine, ...m.today];
+  state.kanban.month = {label: monthLabelNow(), todo:carry, planned:[], waiting:[], mine:[], today:[], done:[]};
+  scheduleSave(); renderKanban(); renderKaizenStats();
+}
+function moveCard(board, fromCol, toCol, id){
+  if(fromCol===toCol) return;
+  const store = board==='year' ? yearData(state.kanban.currentYear) : state.kanban.month;
+  const idx = store[fromCol].findIndex(c=>c.id===id);
+  if(idx<0) return;
+  const [card] = store[fromCol].splice(idx,1);
+  store[toCol].push(card);
+  scheduleSave();
+  renderKanban();
+  if(board==='month') renderKaizenStats();
+}
+function removeCard(board, col, id){
+  const store = board==='year' ? yearData(state.kanban.currentYear) : state.kanban.month;
+  const idx = store[col].findIndex(c=>c.id===id);
+  if(idx>-1) store[col].splice(idx,1);
+  scheduleSave(); renderKanban();
+}
+function attachDrag(cardEl, meta){
+  cardEl.addEventListener('pointerdown', (e)=>{
+    if(e.target.closest('button')) return;
+    const startX=e.clientX, startY=e.clientY;
+    const rect = cardEl.getBoundingClientRect();
+    const offX = startX-rect.left, offY = startY-rect.top;
+    let started=false, ghost=null;
+    function onMove(ev){
+      const dx=ev.clientX-startX, dy=ev.clientY-startY;
+      if(!started){
+        if(Math.hypot(dx,dy) < 6) return;
+        started = true;
+        cardEl.classList.add('dragging-source');
+        ghost = cardEl.cloneNode(true);
+        ghost.classList.add('drag-ghost');
+        ghost.style.width = rect.width+'px';
+        ghost.style.left = rect.left+'px';
+        ghost.style.top = rect.top+'px';
+        document.body.appendChild(ghost);
+      }
+      ev.preventDefault();
+      ghost.style.left = (ev.clientX-offX)+'px';
+      ghost.style.top = (ev.clientY-offY)+'px';
+      document.querySelectorAll('.col').forEach(c=>c.classList.remove('over'));
+      const under = document.elementFromPoint(ev.clientX, ev.clientY);
+      const col = under && under.closest('.col');
+      if(col && col.dataset.board===meta.board) col.classList.add('over');
+    }
+    function onUp(ev){
+      document.removeEventListener('pointermove', onMove);
+      if(started){
+        document.querySelectorAll('.col').forEach(c=>c.classList.remove('over'));
+        cardEl.classList.remove('dragging-source');
+        const under = document.elementFromPoint(ev.clientX, ev.clientY);
+        const col = under && under.closest('.col');
+        ghost.remove();
+        if(col && col.dataset.board===meta.board){
+          moveCard(meta.board, meta.col, col.dataset.col, meta.id);
+        }
+      }
+    }
+    document.addEventListener('pointermove', onMove, {passive:false});
+    document.addEventListener('pointerup', onUp, {once:true});
+  });
+}
+function makeCard(card, board, col, extraBtn){
+  const div = document.createElement('div');
+  div.className='card';
+  div.style.borderLeftColor = card.sphere ? sphereColor[card.sphere] : 'var(--line)';
+  div.innerHTML = `<button class="rm">✕</button>${escapeHtml(card.title)}`;
+  if(extraBtn){
+    const btn = document.createElement('button');
+    btn.className='small'; btn.style.marginTop='6px'; btn.style.display='block'; btn.textContent = extraBtn.label;
+    btn.addEventListener('click', (e)=>{ e.stopPropagation(); extraBtn.onClick(); });
+    div.appendChild(btn);
+  }
+  div.querySelector('.rm').addEventListener('click', e=>{ e.stopPropagation(); removeCard(board,col,card.id); });
+  attachDrag(div, {board, col, id:card.id});
+  return div;
+}
+function renderKanban(){
+  renderYearPicker();
+  document.getElementById('month-label').textContent = 'Месячная доска — ' + formatMonthLabel(state.kanban.month.label);
+  const y = yearData(state.kanban.currentYear);
+  ['todo','planned','done'].forEach(col=>{
+    const zone = document.getElementById('year-'+col);
+    zone.innerHTML='';
+    y[col].forEach(card=>{
+      const extra = col==='todo' ? {label:'→ в этот месяц', onClick:()=>{
+        y.todo = y.todo.filter(c=>c.id!==card.id);
+        state.kanban.month.todo.push(card);
+        scheduleSave(); renderKanban();
+      }} : null;
+      zone.appendChild(makeCard(card,'year',col,extra));
+    });
+  });
+  ['todo','planned','waiting','mine','today','done'].forEach(col=>{
+    const zone = document.getElementById('month-'+col);
+    zone.innerHTML='';
+    state.kanban.month[col].forEach(card=> zone.appendChild(makeCard(card,'month',col,null)));
+  });
+}
+
+/* ============================================================
+   KAIZEN JOURNAL + STATS
+============================================================ */
+document.getElementById('kz-date').valueAsDate = new Date();
+document.getElementById('btn-add-kaizen').addEventListener('click',()=>{
+  const doStep = document.getElementById('kz-do').value.trim();
+  if(!doStep) return;
+  state.kaizen.unshift({date:document.getElementById('kz-date').value, doStep, check:document.getElementById('kz-check').value.trim(), act:document.getElementById('kz-act').value.trim()});
+  document.getElementById('kz-do').value=''; document.getElementById('kz-check').value=''; document.getElementById('kz-act').value='';
+  scheduleSave(); renderKaizen();
+});
+function renderKaizen(){
+  const list = document.getElementById('kaizen-list');
+  list.innerHTML='';
+  if(state.kaizen.length===0){ list.innerHTML = '<p class="empty">Записей пока нет — начни с сегодняшнего маленького шага.</p>'; return; }
+  state.kaizen.forEach(e=>{
+    const div = document.createElement('div'); div.className='kaizen-entry';
+    div.innerHTML = `<div class="date">${e.date}</div><p><b>Шаг:</b> ${escapeHtml(e.doStep)}</p>
+      ${e.check?`<p><b>Заметил:</b> ${escapeHtml(e.check)}</p>`:''}${e.act?`<p><b>Скорректирую:</b> ${escapeHtml(e.act)}</p>`:''}`;
+    list.appendChild(div);
+  });
+}
+function renderKaizenStats(){
+  const counts = {personal:0,family:0,business:0,society:0,hobby:0};
+  state.kanban.month.done.forEach(c=> counts[c.sphere]=(counts[c.sphere]||0)+1);
+  const mini = document.getElementById('stat-mini');
+  mini.innerHTML = Object.keys(sphereLabel).map(s=>
+    `<span class="stat-pill"><span class="dot" style="width:8px;height:8px;background:${sphereColor[s]}"></span>${sphereLabel[s]}: ${counts[s]}</span>`
+  ).join('');
+  const arch = document.getElementById('archive-list');
+  if(state.kanban.monthArchive.length===0){ arch.innerHTML=''; return; }
+  arch.innerHTML = '<div class="hint" style="margin:8px 0 4px;">Прошлые месяцы:</div>' + state.kanban.monthArchive.slice(0,12).map(a=>
+    `<div class="archive-row">${formatMonthLabel(a.label)} — закрыто ${a.total}</div>`
+  ).join('');
+}
+
+/* ============================================================
+   HABITS (date-based, real calendar streaks)
+============================================================ */
+function last7Dates(){
+  const arr=[];
+  for(let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); arr.push(d.toISOString().slice(0,10)); }
+  return arr;
+}
+document.getElementById('btn-add-habit').addEventListener('click',()=>{
+  const name = document.getElementById('habit-name').value.trim();
+  if(!name) return;
+  state.habits.push({id:uid('h'), name, log:{}});
+  document.getElementById('habit-name').value='';
+  scheduleSave(); renderHabits();
+});
+function renderHabits(){
+  const list = document.getElementById('habit-list');
+  list.innerHTML='';
+  if(state.habits.length===0){ list.innerHTML = '<p class="empty">Пока нет привычек — например, «подъём в 6:00» или «час на планирование».</p>'; return; }
+  const dates = last7Dates();
+  const weekDayLetter = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+  state.habits.forEach(h=>{
+    const div = document.createElement('div'); div.className='habit-row';
+    let streak=0;
+    for(let i=dates.length-1;i>=0;i--){ if(h.log[dates[i]]) streak++; else break; }
+    div.innerHTML = `<span class="name">${escapeHtml(h.name)}</span><div class="habit-days"></div><span class="streak">стрик: ${streak}</span>
+      <button class="danger small" style="margin-left:auto;">Удалить</button>`;
+    const dayWrap = div.querySelector('.habit-days');
+    dates.forEach(dateStr=>{
+      const d = new Date(dateStr+'T00:00:00');
+      const on = !!h.log[dateStr];
+      const b = document.createElement('div');
+      b.className = 'habit-day' + (on?' on':'') + (dateStr===todayISO()?'':'');
+      b.innerHTML = `<span>${weekDayLetter[d.getDay()][0]}</span>`;
+      b.title = dateStr;
+      b.style.borderWidth = dateStr===todayISO() ? '2px' : '1px';
+      b.addEventListener('click', ()=>{ h.log[dateStr] = !h.log[dateStr]; scheduleSave(); renderHabits(); });
+      dayWrap.appendChild(b);
+    });
+    div.querySelector('button.danger').addEventListener('click', ()=>{ state.habits = state.habits.filter(x=>x.id!==h.id); scheduleSave(); renderHabits(); });
+    list.appendChild(div);
+  });
+}
+
+/* ============================================================
+   PROJECTS (linked trackers: YouTube monetization, Хо-Мо)
+============================================================ */
+function projProgress(stage){
+  const done = stage.tasks.filter(t=>t.done).length;
+  return {done, total: stage.tasks.length, pct: stage.tasks.length ? Math.round(done/stage.tasks.length*100) : 0};
+}
+function projOverall(project){
+  const all = project.stages.flatMap(s=>s.tasks);
+  const done = all.filter(t=>t.done).length;
+  return {done, total: all.length, pct: all.length ? Math.round(done/all.length*100) : 0};
+}
+function ringSvg(pct, color, size){
+  size = size||72;
+  const r = size/2 - 7, c = 2*Math.PI*r, off = c - c*pct/100;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="6"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round"
+      transform="rotate(-90 ${size/2} ${size/2})" stroke-dasharray="${c.toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}"/>
+    <text x="${size/2}" y="${size/2+5}" text-anchor="middle" class="proj-ring-pct">${pct}%</text>
+  </svg>`;
+}
+function renderProjSummary(){
+  const row = document.getElementById('proj-summary-row');
+  row.innerHTML = Object.entries(state.projects).map(([key, p])=>{
+    const o = projOverall(p);
+    const color = sphereColor[p.sphere];
+    return `<div class="proj-summary-card" style="border-left-color:${color}" data-key="${key}">
+      <div class="title">${escapeHtml(p.title)}</div>
+      <div class="pct" style="color:${color}">${o.pct}%</div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${o.pct}%; background:${color}"></div></div>
+    </div>`;
+  }).join('');
+  row.querySelectorAll('.proj-summary-card').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      document.querySelector('.tab[data-tab="projects"]').click();
+      setTimeout(()=>{
+        const target = document.getElementById('proj-'+el.dataset.key);
+        if(target){ target.scrollIntoView({behavior:'smooth', block:'start'}); }
+      }, 60);
+    });
+  });
+}
+function toggleProjTask(projKey, stageId, taskId){
+  const stage = state.projects[projKey].stages.find(s=>s.id===stageId);
+  const task = stage.tasks.find(t=>t.id===taskId);
+  task.done = !task.done;
+  scheduleSave();
+  renderProjects();
+  renderProjSummary();
+}
+function renderProjects(){
+  const root = document.getElementById('projects-root');
+  root.innerHTML = '';
+  Object.entries(state.projects).forEach(([key, p])=>{
+    const overall = projOverall(p);
+    const color = sphereColor[p.sphere];
+    const block = document.createElement('div');
+    block.className = 'proj-block';
+    block.id = 'proj-'+key;
+    block.innerHTML = `
+      <div class="proj-head">
+        <div class="proj-ring-wrap">${ringSvg(overall.pct, color)}</div>
+        <div>
+          <h3>${escapeHtml(p.title)}</h3>
+          <div class="proj-tagline">${escapeHtml(p.tagline)} · ${sphereLabel[p.sphere]}</div>
+        </div>
+      </div>
+      ${p.milestones && p.milestones.length ? `<div class="stat-mini" style="margin-bottom:18px;">${p.milestones.map(m=>
+        `<span class="stat-pill"><b>${escapeHtml(m.num)}</b>&nbsp;${escapeHtml(m.label)}</span>`).join('')}</div>` : ''}
+      <div class="proj-stages"></div>
+    `;
+    const stagesWrap = block.querySelector('.proj-stages');
+    p.stages.forEach((stage, idx)=>{
+      const prog = projProgress(stage);
+      const stageEl = document.createElement('div');
+      stageEl.className = 'proj-stage';
+      stageEl.id = 'proj-'+key+'-'+stage.id;
+      stageEl.innerHTML = `
+        <div class="proj-stage-head">
+          <div>
+            <div class="proj-stage-title-row">
+              <div class="proj-badge" style="background:${prog.pct===100 ? 'var(--ochre)' : color}">${idx+1}</div>
+              <div class="proj-stage-title">${escapeHtml(stage.title)}</div>
+            </div>
+            <div class="proj-stage-sub">${escapeHtml(stage.sub)}</div>
+          </div>
+          <div class="proj-stage-count">${prog.done}/${prog.total}</div>
+        </div>
+        <div class="proj-progress-track"><div class="proj-progress-fill" style="width:${prog.pct}%; background:${color}"></div></div>
+        <ul class="proj-task-list">
+          ${stage.tasks.map(t=>`
+            <li class="proj-task ${t.done?'done':''}" data-task="${t.id}">
+              <span class="proj-task-box"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12l5 5L20 6" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span class="proj-task-text">${escapeHtml(t.text)}</span>
+            </li>`).join('')}
+        </ul>
+      `;
+      stageEl.querySelectorAll('.proj-task').forEach(li=>{
+        li.addEventListener('click', ()=> toggleProjTask(key, stage.id, li.dataset.task));
+      });
+      stagesWrap.appendChild(stageEl);
+    });
+    root.appendChild(block);
+  });
+}
+
+/* ============================================================
+   EXPORT / IMPORT / RESET
+============================================================ */
+document.getElementById('btn-export').addEventListener('click',()=>{
+  const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='moy-progress-'+todayISO()+'.json'; a.click();
+  URL.revokeObjectURL(url);
+});
+document.getElementById('btn-import').addEventListener('click',()=> document.getElementById('file-import').click());
+document.getElementById('file-import').addEventListener('change', e=>{
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const loaded = JSON.parse(reader.result);
+      state = normalizeState(loaded);
+      scheduleSave(); renderAll();
+    }catch(err){ alert('Не получилось прочитать файл — проверь, что это тот самый JSON, сохранённый через «Экспорт».'); }
+  };
+  reader.readAsText(file); e.target.value='';
+});
+document.getElementById('btn-reset').addEventListener('click',()=>{
+  if(!confirm('Точно очистить все данные во всех разделах? Это нельзя отменить — сначала сделай экспорт, если хочешь сохранить.')) return;
+  state = defaultState();
+  scheduleSave(); renderAll();
+});
+
+/* ============================================================
+   THEME TOGGLE
+============================================================ */
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('theme-color-meta').content = t==='dark' ? '#1C1D19' : '#2F4858';
+  localStorage.setItem('rost_theme', t);
+}
+document.getElementById('btn-theme').addEventListener('click', ()=>{
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  applyTheme(cur==='dark' ? 'light' : 'dark');
+});
+(function initTheme(){
+  const saved = localStorage.getItem('rost_theme');
+  if(saved) applyTheme(saved);
+  else if(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) applyTheme('dark');
+})();
+
+/* ============================================================
+   SYNC MODAL
+============================================================ */
+const syncModal = document.getElementById('sync-modal');
+function openSyncModal(){
+  const cfg = getSyncConfig();
+  document.getElementById('sync-config-input').value = cfg ? JSON.stringify(cfg.firebaseConfig, null, 2) : '';
+  document.getElementById('sync-id-input').value = cfg ? cfg.syncId : '';
+  document.getElementById('sync-status-line').textContent = cfg ? 'Настроено. Код синхронизации введи на втором устройстве, чтобы они видели одни данные.' : 'Пока не настроено — работает только локально на этом устройстве.';
+  syncModal.classList.add('show');
+}
+document.getElementById('btn-sync').addEventListener('click', openSyncModal);
+document.getElementById('btn-sync-close').addEventListener('click', ()=> syncModal.classList.remove('show'));
+document.getElementById('btn-gen-syncid').addEventListener('click', ()=>{
+  const part = ()=> Math.random().toString(36).slice(2,6);
+  document.getElementById('sync-id-input').value = `${part()}-${part()}-${part()}`;
+});
+document.getElementById('btn-sync-disable').addEventListener('click', ()=>{
+  if(fbUnsub) fbUnsub();
+  clearSyncConfig();
+  updateSyncBadge('off');
+  document.getElementById('sync-status-line').textContent = 'Синхронизация отключена. Данные остаются на этом устройстве.';
+});
+document.getElementById('btn-sync-save').addEventListener('click', async ()=>{
+  const cfgText = document.getElementById('sync-config-input').value.trim();
+  const syncId = document.getElementById('sync-id-input').value.trim();
+  const fbConfig = parseLooseConfig(cfgText);
+  if(!fbConfig || !fbConfig.apiKey){ alert('Не удалось распознать конфигурацию Firebase. Проверь, что вставлен весь объект целиком.'); return; }
+  if(!syncId){ alert('Введи или сгенерируй код синхронизации.'); return; }
+  setSyncConfig({firebaseConfig: fbConfig, syncId});
+  document.getElementById('sync-status-line').textContent = 'Подключаемся...';
+  await initFirebaseIfConfigured();
+  document.getElementById('sync-status-line').textContent = 'Готово. Введи этот же код на другом устройстве: ' + syncId;
+});
+
+/* ============================================================
+   BOOT
+============================================================ */
+function renderAll(){
+  renderIkigai(); renderMission(); renderInbox(); renderKanban(); renderKaizen(); renderHabits(); renderKaizenStats();
+  renderProjects();
+}
+(async function boot(){
+  try{
+    const saved = await idbGet('state');
+    if(saved) state = normalizeState(saved);
+  }catch(e){ console.warn('IndexedDB unavailable, running in-memory only', e); }
+  renderAll();
+  initFirebaseIfConfigured();
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>
