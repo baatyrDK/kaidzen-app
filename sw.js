@@ -1,4 +1,4 @@
-const CACHE = 'rost-sistema-v3';
+const CACHE = 'rost-sistema-v4';
 const SHELL = [
   './',
   './index.html',
@@ -31,8 +31,14 @@ self.addEventListener('fetch', (e) => {
   const isShell = url.origin === location.origin && SHELL.some(p => url.pathname.endsWith(p.replace('./', '')));
 
   if (isShell) {
+    // Network-first for the app shell: updated files arrive as soon as the
+    // device is online; the cached copy is the offline fallback.
     e.respondWith(
-      caches.match(req).then(cached => cached || fetch(req))
+      fetch(req).then(res => {
+        const copy = res.clone();
+        caches.open(CACHE).then(cache => cache.put(req, copy)).catch(()=>{});
+        return res;
+      }).catch(() => caches.match(req))
     );
   } else {
     e.respondWith(

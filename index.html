@@ -654,6 +654,101 @@ function normalizeState(s){
   });
   return s;
 }
+
+/* ============================================================
+   SYNC MERGE: reconcile two copies of state (local + cloud)
+   without ever silently dropping an item either side added.
+   Whole-state "newest wins" (the old behaviour) would let one
+   device's capture (e.g. new inbox cards) get wiped out the moment
+   the other device, with a newer overall timestamp, synced — which
+   is exactly what happened. Instead: every list is merged item-by-
+   item (union by id, nothing present on either side is ever lost);
+   only a genuine same-id conflict falls back to "the side with the
+   newer overall edit wins", and habit logs / project task "done"
+   flags use OR-semantics so progress recorded on one device can
+   never be un-recorded by a sync from the other.
+============================================================ */
+function keyOf(item){
+  if(item && item.id!=null) return 'id:'+item.id;
+  try{ return 'json:'+JSON.stringify(item); }catch(e){ return 'raw:'+String(item); }
+}
+function mergeArr(primaryArr, otherArr){
+  const pArr = Array.isArray(primaryArr) ? primaryArr : [];
+  const oArr = Array.isArray(otherArr) ? otherArr : [];
+  const seen = new Set(pArr.map(keyOf));
+  const out = pArr.slice();
+  oArr.forEach(it=>{ const k=keyOf(it); if(!seen.has(k)){ seen.add(k); out.push(it); } });
+  return out;
+}
+function mergeStates(a, b){
+  a = normalizeState(a); b = normalizeState(b);
+  const aT = (a._meta && a._meta.updatedAt) || 0;
+  const bT = (b._meta && b._meta.updatedAt) || 0;
+  const primary = aT >= bT ? a : b;
+  const other = primary === a ? b : a;
+  const merged = JSON.parse(JSON.stringify(primary));
+
+  merged.inbox = mergeArr(primary.inbox, other.inbox);
+  merged.goals = mergeArr(primary.goals, other.goals);
+  merged.kaizen = mergeArr(primary.kaizen, other.kaizen);
+  merged.kanban.monthArchive = mergeArr(primary.kanban.monthArchive, other.kanban.monthArchive);
+  merged.kanban.extraYears = Array.from(new Set([...(primary.kanban.extraYears||[]), ...(other.kanban.extraYears||[])]));
+
+  // habits: union by id; OR-merge each day's log so a day ticked on
+  // either device is never un-ticked by the merge itself
+  const hp = new Map((primary.habits||[]).map(h=>[h.id,h]));
+  const ho = new Map((other.habits||[]).map(h=>[h.id,h]));
+  const hids = new Set([...hp.keys(), ...ho.keys()]);
+  merged.habits = [...hids].map(id=>{
+    const p = hp.get(id), o = ho.get(id);
+    if(p && o){
+      const log = {...(p.log||{})};
+      Object.keys(o.log||{}).forEach(d=>{ if(o.log[d]) log[d] = true; });
+      return {...p, log};
+    }
+    return p || o;
+  });
+
+  // kanban month/year boards: resolve each card's column GLOBALLY by id first,
+  // so a card moved on one device can never end up duplicated in two columns
+  function mergeBoard(primaryBoard, otherBoard, cols){
+    const pMap = new Map(), oMap = new Map();
+    cols.forEach(c=> (primaryBoard[c]||[]).forEach(card=> card && card.id!=null && pMap.set(card.id,{card,col:c})));
+    cols.forEach(c=> (otherBoard[c]||[]).forEach(card=> card && card.id!=null && oMap.set(card.id,{card,col:c})));
+    const ids = new Set([...pMap.keys(), ...oMap.keys()]);
+    const byCol = {}; cols.forEach(c=> byCol[c]=[]);
+    ids.forEach(id=>{ const chosen = pMap.get(id) || oMap.get(id); byCol[chosen.col].push(chosen.card); });
+    return byCol;
+  }
+  const monthCols = ['todo','planned','waiting','mine','today','done'];
+  merged.kanban.month = {...primary.kanban.month, ...mergeBoard(primary.kanban.month, other.kanban.month, monthCols)};
+  const yearCols = ['todo','planned','done'];
+  const years = new Set([...Object.keys(primary.kanban.years||{}), ...Object.keys(other.kanban.years||{})]);
+  merged.kanban.years = {};
+  years.forEach(y=>{
+    const py = (primary.kanban.years||{})[y] || {todo:[],planned:[],done:[]};
+    const oy = (other.kanban.years||{})[y] || {todo:[],planned:[],done:[]};
+    merged.kanban.years[y] = mergeBoard(py, oy, yearCols);
+  });
+
+  // projects: a checked task never gets un-checked by a sync (OR-merge)
+  merged.projects = JSON.parse(JSON.stringify(primary.projects || {}));
+  Object.keys(merged.projects).forEach(key=>{
+    const op = (other.projects||{})[key];
+    if(!op) return;
+    merged.projects[key].stages.forEach(stage=>{
+      const os = (op.stages||[]).find(s=>s.id===stage.id);
+      if(!os) return;
+      stage.tasks.forEach(t=>{
+        const ot = (os.tasks||[]).find(x=>x.id===t.id);
+        if(ot && ot.done) t.done = true;
+      });
+    });
+  });
+
+  merged._meta = { updatedAt: Math.max(aT, bT) };
+  return normalizeState(merged);
+}
 function yearData(y){
   if(!state.kanban.years[y]) state.kanban.years[y] = {todo:[],planned:[],done:[]};
   return state.kanban.years[y];
@@ -709,8 +804,17 @@ function clearSyncConfig(){ localStorage.removeItem('rost_sync_config'); }
 function parseLooseConfig(text){
   try{ return JSON.parse(text); }catch(e){}
   try{
-    let t = text.trim().replace(/^[a-zA-Z_$][\w$]*\s*=\s*/,'');
-    t = t.replace(/(['"])?([a-zA-Z_$][\w$]*)\1?\s*:/g, '"$2":');
+    let t = text
+      .replace(/^\s*\/\/.*$/gm, '')
+      .trim()
+      .replace(/^(?:export\s+)?(?:const|let|var)\s+[a-zA-Z_$][\w$]*\s*=\s*/, '')
+      .replace(/^[a-zA-Z_$][\w$]*\s*=\s*/, '')
+      .replace(/;\s*$/, '');
+    // Only quote an identifier sitting in KEY position (right after "{" or ","),
+    // never inside a string value — Firebase appId values look like "1:2:web:3"
+    // and a naive regex would mistake "web:" inside them for a key.
+    t = t.replace(/([{,]\s*)(?:(['"])([a-zA-Z_$][\w$]*)\2|([a-zA-Z_$][\w$]*))(\s*:)/g,
+      (m, pre, _q, quotedKey, bareKey, colon) => pre + '"' + (quotedKey || bareKey) + '"' + colon);
     t = t.replace(/'/g, '"');
     t = t.replace(/,(\s*[}\]])/g, '$1');
     return JSON.parse(t);
@@ -754,15 +858,21 @@ async function initFirebaseIfConfigured(){
         docRef.set({state: state, updatedAt: state._meta.updatedAt || Date.now()}).catch(()=>{});
         updateSyncBadge('synced'); return;
       }
-      const remote = snap.data();
-      const remoteUpdated = remote.updatedAt || 0;
-      const localUpdated = (state._meta && state._meta.updatedAt) || 0;
-      if(remoteUpdated > localUpdated + 800){
-        state = normalizeState(remote.state);
+      const remoteNorm = normalizeState(snap.data().state);
+      const merged = mergeStates(state, remoteNorm);
+      const localChanged = JSON.stringify(merged) !== JSON.stringify(state);
+      const remoteNeedsUpdate = JSON.stringify(merged) !== JSON.stringify(remoteNorm);
+      state = merged;
+      if(localChanged){
         idbSet('state', state).catch(()=>{});
         renderAll();
       }
       updateSyncBadge('synced');
+      // Push the reconciled result back up so the other device converges to
+      // the same merged data too, instead of only ever seeing "whoever wins".
+      if(remoteNeedsUpdate){
+        docRef.set({state, updatedAt: state._meta.updatedAt}).catch(()=>{});
+      }
     }, err=>{ console.warn(err); updateSyncBadge('error'); });
   }catch(e){
     console.warn('Firebase init failed', e);
